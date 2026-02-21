@@ -1,0 +1,25 @@
+{
+  "template_version": "1.0",
+  "fields": {
+    "id": "INV-{YYYYMMDD}-{NNN}",
+    "client": "",
+    "amount": 0,
+    "currency": "USDC",
+    "description": "",
+    "status": "pending",
+    "created": "",
+    "dueDate": ""
+  },
+  "statuses": {
+    "pending": "Ожидает оплаты",
+    "paid": "Оплачен",
+    "overdue": "Просрочен",
+    "cancelled": "Отменен"
+  },
+  "payment_terms_days": 14,
+  "company_info": {
+    "name": "Ваша Компания",
+    "email": "billing@yourcompany.com",
+    "wallet": "your-usdc-wallet-address"
+  }
+}

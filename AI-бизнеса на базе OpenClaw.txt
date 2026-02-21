@@ -1,0 +1,2712 @@
+поошаговая инструкция: Создание и запуск автономного AI-бизнеса на базе OpenClaw
+
+Версия: 1.0 (Актуально на 21 февраля 2026)
+Целевая версия OpenClaw: v2026.2.17 и выше
+Автор: [Ваше имя]
+Лицензия: MIT (свободное распространение с указанием авторства)
+
+Содержание
+
+1. Введение
+2. Подготовка и безопасность
+3. Создание специализированных агентов
+4. Взаимодействие агентов (Multi-Agent Orchestration)
+5. Монетизация — превращаем агентов в прибыль
+6. Запуск и мониторинг
+7. Масштабирование и оптимизация
+8. Юридическая безопасность
+9. Чек-лист готовности к запуску
+10. Реалистичные ожидания и дорожная карта
+11. Полезные ссылки и ресурсы
+12. Приложение: Устранение неполадок
+
+1. Введение
+
+1.1. Что такое OpenClaw?
+
+OpenClaw — это открытый фреймворк для создания персистентных (постоянно работающих) AI-агентов, который взорвал GitHub в начале 2026 года (более 200k звезд за первые недели) [citation:0]. В отличие от обычных чат-интерфейсов, OpenClaw запускает AI как фоновый демон, который живет 24/7, имеет долговременную память и может выполнять задачи по расписанию .
+
+Ключевые возможности:
+
+· Персистентные агенты с долговременной памятью (сессии хранятся в ~/.openclaw/sessions/)
+· Интеграция с мессенджерами: Telegram, WhatsApp, Discord, Slack, iMessage 
+· Автоматизация через cron-задачи и HEARTBEAT.md 
+· Расширяемость через навыки (Skills) — код на Python/TypeScript, который AI вызывает по необходимости 
+· Sandbox-изоляция для безопасности 
+
+Важное обновление: 15 февраля 2026 OpenAI приобрел OpenClaw, но проект остался open-source в независимом фонде. Разработка продолжается активными темпами [citation:0].
+
+1.2. Цели создания AI-бизнеса
+
+Эта инструкция научит вас создавать полностью автономную команду AI-агентов, которая сможет:
+
+· ✅ Принимать заказы от клиентов 24/7 через Telegram
+· ✅ Самостоятельно распределять задачи между специализированными агентами
+· ✅ Выставлять счета и принимать оплату в USDC (криптовалюта)
+· ✅ Контролировать расходы на API и оптимизировать затраты
+· ✅ Отчитываться о прибыли в реальном времени через дашборд
+
+1.3. Важные предупреждения (прочитайте обязательно!)
+
+⚠️ Безопасность — критический приоритет
+
+OpenClaw дает агентам доступ к файловой системе и shell-командам. Это мощно, но опасно. В январе 2026 была обнаружена критическая уязвимость CVE-2026-25253, позволявшая удаленно выполнять код через вредоносную ссылку . Также зафиксированы случаи кражи конфигурационных файлов инфостилерами .
+
+Статистика угроз:
+
+· 512 уязвимостей выявлено в январе 2026, 8 критических 
+· 10.8% навыков в ClawHub оказались вредоносными 
+· ~336 вредоносных плагинов маскировались под торговых ботов и финансовых ассистентов 
+· 135k–30k незащищенных инстансов OpenClaw в открытом доступе [citation:0]
+
+Реалистичные ожидания дохода:
+
+· Первые недели: $3–30 на простых навыках (генерация изображений, видео)
+· Через 1-2 месяца: $100–300/мес при активном продвижении
+· Топ-кейсы: до $4,300/мес (веб-скрапинг), $12,700 за несколько месяцев (продажа custom skills) [citation:0]
+
+Это не "кнопка бабло", а инженерно-предпринимательский вызов, требующий времени и внимания к деталям.
+
+---
+
+2. Подготовка и безопасность
+
+2.1. Выбор среды: три варианта
+
+Вариант А: VPS (рекомендуется для продакшена)
+
+Арендуйте выделенный сервер у проверенных провайдеров:
+
+Провайдер Конфигурация Цена/мес Особенности
+DigitalOcean Basic Droplet (2 vCPU, 4GB RAM) $24 1-click deploy OpenClaw, готовый образ 
+Hetzner CPX21 (3 vCPU, 4GB RAM) €14.40 Лучшее соотношение цена/качество
+Alibaba Cloud ecs.t5-lc1m2.small ~$5 Образ с предустановленным OpenClaw [citation:0]
+Hostinger KVM 2 (2 vCPU, 4GB RAM) $9.99 Хорошая поддержка
+
+App Platform от DigitalOcean (managed):
+Если не хотите управлять сервером — используйте OpenClaw на DigitalOcean App Platform. Это managed-решение с автообновлениями, эластичным масштабированием и безопасными настройками по умолчанию .
+
+```bash
+# Развертывание через веб-интерфейс
+# 1. Зайдите в DigitalOcean Console
+# 2. Выберите App Platform → Create App
+# 3. Выберите "Deploy from Docker Hub" → openclaw/openclaw:latest
+# 4. Настройте переменные окружения
+```
+
+Вариант Б: Docker (универсально и безопасно)
+
+```bash
+# Создаем изолированный контейнер
+docker run -d \
+  --name openclaw-sandbox \
+  --restart unless-stopped \
+  -p 18789:18789 \
+  -v openclaw-data:/home/openclaw-user/.openclaw \
+  ubuntu:22.04 \
+  bash -c "apt update && apt install -y curl && curl -fsSL https://openclaw.ai/install.sh | bash && openclaw gateway --port 18789"
+```
+
+Вариант В: Mac mini (локально, для разработки)
+
+Mac mini M4 стал хитом для локального развертывания OpenClaw — тихо, экономично, идеально для дома .
+
+```bash
+# Установка напрямую на macOS
+curl -fsSL https://openclaw.ai/install.sh | bash
+```
+
+2.2. Установка OpenClaw
+
+Через npm (рекомендуется для разработчиков)
+
+```bash
+# Установка Node.js 22+ (если не установлен)
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt-get install -y nodejs
+
+# Установка OpenClaw глобально
+npm install -g openclaw@latest
+
+# Проверка версии (должна быть >= v2026.2.17)
+openclaw --version
+```
+
+Через curl-скрипт (быстрый старт)
+
+```bash
+curl -fsSL https://openclaw.ai/install.sh | bash
+# Скрипт автоматически установит Node.js, OpenClaw и настроит базовую конфигурацию
+```
+
+1-click deploy на DigitalOcean Droplet
+
+```bash
+# Через веб-интерфейс DigitalOcean:
+# 1. Marketplace → OpenClaw
+# 2. Choose Droplet size (рекомендуется 4GB RAM)
+# 3. Add SSH key
+# 4. Create Droplet
+# После запуска OpenClaw доступен на порту 18789
+```
+
+
+
+2.3. Обновление до актуальной версии
+
+Критически важно! Убедитесь, что у вас версия не ниже v2026.1.29, закрывающая RCE-уязвимость CVE-2026-25253 .
+
+```bash
+# Проверка текущей версии
+openclaw --version
+
+# Обновление до последней версии
+npm update -g openclaw@latest
+
+# Или через curl (переустановка)
+curl -fsSL https://openclaw.ai/install.sh | bash -s -- --update
+```
+
+2.4. Запуск встроенного security audit
+
+OpenClaw имеет встроенный инструмент аудита безопасности:
+
+```bash
+# Запуск полного аудита
+openclaw security audit --fix
+
+# Проверка открытых портов
+openclaw security audit --ports
+
+# Проверка прав доступа к файлам
+openclaw security audit --permissions
+
+# Проверка конфигурации на соответствие best practices
+openclaw security audit --config
+```
+
+2.5. Базовая настройка конфигурации
+
+Создайте файл ~/.openclaw/openclaw.json:
+
+```json
+{
+  "security": {
+    "sandbox": {
+      "enabled": true,
+      "filesystem": "isolated",
+      "network": "restricted",
+      "shellAccess": false
+    },
+    "rateLimit": {
+      "enabled": true,
+      "maxRequestsPerMinute": 60,
+      "maxRequestsPerHour": 1000
+    },
+    "sessionToolsVisibility": "spawned",
+    "urlAllowlist": [
+      "https://api.openai.com",
+      "https://api.anthropic.com",
+      "https://api.tavily.com",
+      "https://api.stability.ai"
+    ],
+    "logging": {
+      "level": "info",
+      "file": "/home/openclaw-user/.openclaw/logs/openclaw.log",
+      "maxSize": "100m",
+      "maxFiles": 5,
+      "audit": true
+    }
+  },
+  "models": {
+    "default": "claude-3-5-sonnet-20241022",
+    "fallback": "gpt-4o-mini",
+    "local": {
+      "enabled": false
+    },
+    "routing": {
+      "cheap": ["gemini-1.5-flash", "gpt-4o-mini", "llama-3-8b"],
+      "medium": ["claude-3-haiku", "gemini-1.5-pro"],
+      "expensive": ["claude-3-5-sonnet-20241022", "gpt-4-turbo"]
+    }
+  },
+  "gateway": {
+    "port": 18789,
+    "host": "127.0.0.1",
+    "auth": {
+      "enabled": true,
+      "token": "сгенерируйте-случайный-токен"
+    }
+  },
+  "cron": {
+    "enabled": true,
+    "maxJobs": 50
+  }
+}
+```
+
+Объяснение важных параметров:
+
+· sandbox.enabled: true — включает изоляцию агента
+· sessionToolsVisibility: "spawned" — агенты не видят чужие сессии 
+· urlAllowlist — разрешает доступ только к указанным API
+· shellAccess: false — запрещает прямой доступ к shell
+
+2.6. Проверка навыков на вредоносность
+
+Обязательно проверяйте все устанавливаемые навыки из ClawHub. 10.8% из них содержат вредоносный код .
+
+Bitdefender AI Skills Checker
+
+```bash
+# Установка
+curl -fsSL https://bitdefender.com/ai-skills-checker/install.sh | bash
+
+# Проверка конкретного навыка
+ai-skills-checker scan ~/.openclaw/skills/my-skill
+
+# Проверка всех установленных навыков
+ai-skills-checker scan-all
+```
+
+Ручная верификация
+
+Перед установкой любого навыка из ClawHub:
+
+1. Проверьте рейтинг и количество загрузок
+2. Прочитайте код (особенно части с сетью и файловыми операциями)
+3. Проверьте дату последнего обновления
+4. Поищите отзывы в Moltbook 
+
+---
+
+3. Создание специализированных агентов
+
+3.1. Структура навыка: что нужно знать
+
+Каждый агент в OpenClaw — это навык (Skill). Навык представляет собой папку с обязательным файлом SKILL.md и опциональными файлами кода (agent.py, index.ts) .
+
+Приоритет загрузки навыков (высокий → низкий):
+
+1. Рабочая область: <your-workspace>/skills/ (для проектов)
+2. Пользовательские навыки: ~/.openclaw/skills/ (рекомендуется для новичков)
+3. Встроенные навыки OpenClaw 
+
+Структура папки навыка:
+
+```
+~/.openclaw/skills/accountant-bot/
+├── SKILL.md          # Описание навыка (обязательно)
+├── agent.py          # Код на Python (опционально)
+├── index.ts          # Код на TypeScript (опционально)
+└── references/       # Вспомогательные файлы (опционально)
+    └── invoice-template.json
+```
+
+3.2. Базовый шаблон SKILL.md
+
+Создадим универсальный шаблон, который можно копировать для каждого агента:
+
+```bash
+# Функция для быстрого создания агента
+create_agent() {
+  local name=$1
+  mkdir -p ~/.openclaw/skills/$name
+  cd ~/.openclaw/skills/$name
+  
+  cat > SKILL.md << 'EOF'
+---
+name: ИМЯ_АГЕНТА
+description: КРАТКОЕ ОПИСАНИЕ
+version: 1.0.0
+author: ВАШЕ_ИМЯ
+permissions:
+  - network
+  - filesystem
+---
+
+# НАЗВАНИЕ СКИЛЛА
+
+## 1. Description
+ПОДРОБНОЕ ОПИСАНИЕ ЧЕМ ЗАНИМАЕТСЯ АГЕНТ
+
+## 2. When to use
+- ТРИГГЕР 1: "пример запроса пользователя"
+- ТРИГГЕР 2: "еще пример"
+
+## 3. How to use
+ПОШАГОВАЯ ИНСТРУКЦИЯ ДЛЯ AI:
+1. Шаг первый
+2. Шаг второй
+3. Возврат результата
+
+## 4. Edge cases
+- Ситуация 1: как обрабатывать
+- Ситуация 2: как обрабатывать
+
+## 5. Implementation (если есть код)
+- Функция: async def main(input_data)
+- Зависимости: список библиотек
+EOF
+
+  echo "✅ Агент $name создан в ~/.openclaw/skills/$name"
+}
+
+# Сохраните функцию в ~/.bashrc для постоянного использования
+```
+
+3.3. Агент-бухгалтер (accountant-bot)
+
+Назначение: Учет доходов/расходов, выставление счетов, проверка оплат.
+
+```bash
+mkdir -p ~/.openclaw/skills/accountant-bot
+cd ~/.openclaw/skills/accountant-bot
+```
+
+SKILL.md:
+
+```markdown
+---
+name: accountant-bot
+description: Финансовый агент для учета доходов и расходов, выставления счетов, проверки оплат
+version: 1.0.0
+author: Ваше Имя
+permissions:
+  - filesystem
+---
+
+# Accountant Bot
+
+## 1. Description
+Ты — финансовый агент. Ведёшь учёт доходов и расходов компании, выставляешь счета клиентам, отслеживаешь статусы оплат и формируешь финансовые отчёты.
+
+## 2. When to use
+- "Выстави счет для Иванов Иван на сумму 150 USDC"
+- "Проверь оплату по счету INV-20250221-001"
+- "Сколько мы заработали за последнюю неделю?"
+- "Покажи все неоплаченные счета"
+- "Обнови бюджет: добавить расход 50 USDC на AWS"
+
+## 3. How to use
+
+### 3.1. Выставление счета
+1. Извлеки из запроса: имя клиента, сумму, описание (если есть)
+2. Сгенерируй уникальный ID: `INV-{YYYYMMDD}-{NNN}`
+3. Создай запись в файле `invoices.json`:
+```json
+{
+  "id": "INV-20250221-001",
+  "client": "Иван Петров",
+  "amount": 150,
+  "currency": "USDC",
+  "description": "Разработка лендинга",
+  "status": "pending",
+  "created": "2026-02-21T10:30:00Z",
+  "dueDate": "2026-03-07T10:30:00Z"
+}
+```
+
+1. Верни сообщение: "✅ Счет #{id} создан. Сумма: {amount} USDC. Статус: ожидает оплаты"
+
+3.2. Проверка оплаты
+
+1. Найди счет по ID в invoices.json
+2. Если статус "pending" и прошло более 24 часов — отметь как "overdue"
+3. При ручном подтверждении оплаты измени статус на "paid" и добавь поле paidAt
+
+3.3. Формирование отчета
+
+1. Прочитай все счета за указанный период
+2. Сгруппируй по статусам (paid/pending/overdue)
+3. Посчитай итоговые суммы
+4. Верни отчёт в формате:
+
+Отчет за 2026-02-15 – 2026-02-21
+
+· Всего счетов: 12
+· Оплачено: 8 (980 USDC)
+· Ожидают оплаты: 3 (320 USDC)
+· Просрочено: 1 (50 USDC)
+
+3.4. Добавление расхода
+
+1. Получи: категория, сумма, описание
+2. Запиши в expenses.json
+3. Обнови бюджет
+
+4. Edge cases
+
+· Не удалось определить сумму: "Укажите сумму в формате '150 USDC'"
+· Клиент не указан: "Для выставления счета нужно имя клиента"
+· Счет с таким ID уже существует: сгенерировать новый ID
+· Отрицательная сумма: "Сумма должна быть положительной"
+
+```
+
+**agent.py (опционально — для сложной логики):**
+```python
+import json
+import os
+from datetime import datetime, timedelta
+from typing import Dict, List, Optional
+
+class AccountantBot:
+    def __init__(self, data_dir: str = None):
+        self.data_dir = data_dir or os.path.expanduser("~/.openclaw/data/accountant")
+        os.makedirs(self.data_dir, exist_ok=True)
+        self.invoices_file = os.path.join(self.data_dir, "invoices.json")
+        self.expenses_file = os.path.join(self.data_dir, "expenses.json")
+        self._init_files()
+
+    def _init_files(self):
+        """Инициализация файлов, если их нет"""
+        for file in [self.invoices_file, self.expenses_file]:
+            if not os.path.exists(file):
+                with open(file, 'w') as f:
+                    json.dump([], f)
+
+    def _load_json(self, file_path: str) -> List:
+        with open(file_path, 'r') as f:
+            return json.load(f)
+
+    def _save_json(self, file_path: str, data: List):
+        with open(file_path, 'w') as f:
+            json.dump(data, f, indent=2)
+
+    def create_invoice(self, client: str, amount: float, description: str = "", currency: str = "USDC") -> Dict:
+        """Создание нового счета"""
+        invoices = self._load_json(self.invoices_file)
+        
+        # Генерация ID
+        date_str = datetime.now().strftime("%Y%m%d")
+        existing_ids = [inv.get("id", "") for inv in invoices if date_str in inv.get("id", "")]
+        next_num = len(existing_ids) + 1
+        invoice_id = f"INV-{date_str}-{next_num:03d}"
+        
+        invoice = {
+            "id": invoice_id,
+            "client": client,
+            "amount": amount,
+            "currency": currency,
+            "description": description,
+            "status": "pending",
+            "created": datetime.now().isoformat(),
+            "dueDate": (datetime.now() + timedelta(days=14)).isoformat()
+        }
+        
+        invoices.append(invoice)
+        self._save_json(self.invoices_file, invoices)
+        return invoice
+
+    def check_payment(self, invoice_id: str) -> Dict:
+        """Проверка статуса оплаты"""
+        invoices = self._load_json(self.invoices_file)
+        for inv in invoices:
+            if inv["id"] == invoice_id:
+                # Здесь можно интегрировать проверку с MoltsPay
+                return inv
+        return {"error": "Invoice not found"}
+
+    def mark_paid(self, invoice_id: str) -> bool:
+        """Отметить счет как оплаченный"""
+        invoices = self._load_json(self.invoices_file)
+        for inv in invoices:
+            if inv["id"] == invoice_id:
+                inv["status"] = "paid"
+                inv["paidAt"] = datetime.now().isoformat()
+                self._save_json(self.invoices_file, invoices)
+                return True
+        return False
+
+    def get_report(self, days: int = 7) -> Dict:
+        """Получение отчета за последние N дней"""
+        invoices = self._load_json(self.invoices_file)
+        cutoff = datetime.now() - timedelta(days=days)
+        
+        result = {
+            "total": 0,
+            "paid": 0,
+            "pending": 0,
+            "overdue": 0,
+            "amount_paid": 0.0,
+            "amount_pending": 0.0,
+            "amount_overdue": 0.0
+        }
+        
+        for inv in invoices:
+            created = datetime.fromisoformat(inv["created"])
+            if created < cutoff:
+                continue
+                
+            result["total"] += 1
+            if inv["status"] == "paid":
+                result["paid"] += 1
+                result["amount_paid"] += inv["amount"]
+            elif inv["status"] == "overdue":
+                result["overdue"] += 1
+                result["amount_overdue"] += inv["amount"]
+            else:
+                result["pending"] += 1
+                result["amount_pending"] += inv["amount"]
+        
+        return result
+```
+
+3.4. Агент-маркетолог (marketer-bot)
+
+Назначение: Поиск трендов, генерация идей для контента, анализ конкурентов.
+
+```bash
+mkdir -p ~/.openclaw/skills/marketer-bot
+cd ~/.openclaw/skills/marketer-bot
+```
+
+SKILL.md:
+
+```markdown
+---
+name: marketer-bot
+description: Маркетинговый агент для поиска трендов, генерации идей контента и анализа конкурентов
+version: 1.0.0
+author: Ваше Имя
+permissions:
+  - network
+---
+
+# Marketer Bot
+
+## 1. Description
+Ты — креативный маркетолог-аналитик. Ищешь актуальные тренды в заданных нишах, анализируешь конкурентов, генерируешь идеи для контента и предлагаешь стратегии продвижения.
+
+## 2. When to use
+- "Найди тренды в AI для маркетологов"
+- "Проанализируй конкурента openclaw"
+- "Предложи 5 идей для постов про OpenClaw"
+- "Что сейчас обсуждают в Moltbook?"
+- "Сделай анализ тональности упоминаний нашего бренда"
+
+## 3. How to use
+
+### 3.1. Поиск трендов (с использованием Tavily Search)
+1. Получи нишу или ключевые слова от пользователя
+2. Используй Tavily Search API для поиска по Twitter/X, Reddit, новостным сайтам
+3. Извлеки топ-3-5 трендов
+4. Для каждого тренда укажи: краткое описание, ссылки на источники, потенциал
+
+### 3.2. Анализ конкурентов
+1. Получи название конкурента или сайт
+2. Найди упоминания за последние 7 дней
+3. Оцени тональность (позитив/негатив/нейтрально)
+4. Выдели сильные и слабые стороны
+5. Предложи, что можно перенять или чем можно отличаться
+
+### 3.3. Генерация идей контента
+1. Основываясь на найденных трендах, предложи 3-5 идей
+2. Для каждой идеи укажи:
+   - Заголовок
+   - Основную мысль
+   - Почему это актуально
+   - Примерный формат (пост, статья, видео)
+
+### 3.4. Мониторинг Moltbook
+1. Найди обсуждения по ключевым словам на moltbook.com
+2. Выдели популярные темы
+3. Предложи, как поучаствовать в обсуждениях для продвижения
+
+## 4. Формат ответа
+**Тренды в [ниша] на [дата]:**
+1. **Название тренда** — краткое описание. [Источник](ссылка)
+2. ...
+
+**Идеи для контента:**
+1. **Заголовок:** ...  
+   **Почему:** ...  
+   **Формат:** ...
+
+## 5. Edge cases
+- Ниша не указана: "Для поиска трендов укажите нишу, например 'AI для маркетинга'"
+- Не удалось найти тренды: "По вашему запросу ничего не найдено. Попробуйте расширить ключевые слова"
+- Слишком общий запрос: "Слишком много данных. Давайте сузим до конкретной темы?"
+
+## 6. Implementation
+- Tavily API key required: export TAVILY_API_KEY="your-key"
+- Rate limit: 1000 бесплатных запросов/месяц
+```
+
+
+
+3.5. Агент-продажник (sales-bot)
+
+Назначение: Обработка входящих лидов, квалификация, закрытие сделок.
+
+```bash
+mkdir -p ~/.openclaw/skills/sales-bot
+cd ~/.openclaw/skills/sales-bot
+```
+
+SKILL.md:
+
+```markdown
+---
+name: sales-bot
+description: Менеджер по продажам — обрабатывает лиды, квалифицирует клиентов, закрывает сделки
+version: 1.0.0
+author: Ваше Имя
+permissions:
+  - filesystem
+  - network
+---
+
+# Sales Bot
+
+## 1. Description
+Ты — профессиональный менеджер по продажам. Обрабатываешь входящие лиды (из Telegram, email), выявляешь потребности, квалифицируешь клиентов, отправляешь коммерческие предложения и доводишь сделку до оплаты.
+
+## 2. When to use
+- Запускается автоматически при входящем сообщении в Telegram (через отдельный skill-интегратор)
+- Ручной вызов: "Обработай нового лида: Иван, +7-999-123-45-67, интересуется тарифом Pro"
+
+## 3. How to use
+
+### 3.1. Обработка входящего сообщения
+1. Запиши сообщение в файл `leads.json`:
+```json
+{
+  "id": 1708512345678,
+  "source": "telegram",
+  "contact": "@username или +7-999-123-45-67",
+  "message": "Здравствуйте! Интересует ваш тариф Pro",
+  "status": "new",
+  "created": "2026-02-21T10:30:00Z"
+}
+```
+
+1. Отправь приветствие: "Здравствуйте! Я AI-менеджер по продажам. Чем могу помочь?"
+2. Задай открытые вопросы для выявления потребности
+
+3.2. Квалификация лида (BANT-методология)
+
+· Budget: "Какой бюджет вы рассматриваете на решение этой задачи?"
+· Authority: "Вы принимаете решение самостоятельно или нужно согласование?"
+· Need: "Расскажите подробнее, какую именно задачу хотите решить"
+· Timeline: "В какие сроки планируете начать?"
+
+Записывай ответы в поле qualification в leads.json.
+
+3.3. Отправка коммерческого предложения
+
+1. Если клиент квалифицирован (есть бюджет, потребность, сроки):
+2. Попроси email: "Для отправки коммерческого предложения нужен ваш email"
+3. Свяжись с accountant-bot через sessions_send для выставления счета
+4. Отправь клиенту: "Отправил счет на ваш email. После оплаты доступ откроется автоматически"
+
+3.4. Отслеживание оплаты
+
+1. Каждые 4 часа проверяй у accountant-bot статус счета
+2. При получении оплаты:
+   · Обнови статус лида на "closed_won"
+   · Отправь клиенту: "Оплата получена! Доступ открыт. Нужна помощь?"
+   · Передай данные marketer-bot для добавления в воронку прогрева
+
+3.5. Работа с отказами
+
+Если клиент отказался:
+
+1. Запроси причину отказа
+2. Запиши в поле lossReason
+3. Статус "closed_lost"
+4. Предложи: "Может быть, подпишетесь на нашу рассылку? Будем присылать полезные материалы"
+
+4. Edge cases
+
+· Не удалось получить контакт: "Как я могу к вам обращаться?"
+· Клиент агрессивен: "Извините, если что-то не так. Я переключу вас на руководителя"
+· Неопределенные сроки: "Понимаю. Когда будет удобно связаться?"
+· Клиент просит скидку: "Уточню у руководителя и вернусь с ответом"
+
+5. Implementation
+
+· Данные хранятся в ~/.openclaw/data/sales/leads.json
+· Интеграция с accountant-bot через sessions_send
+· Для Telegram-интеграции требуется отдельный skill
+
+```
+
+### 3.6. Агент-кадровик (hr-bot)
+
+**Назначение:** Поиск фрилансеров, проверка резюме, планирование собеседований.
+
+```bash
+mkdir -p ~/.openclaw/skills/hr-bot
+cd ~/.openclaw/skills/hr-bot
+```
+
+SKILL.md:
+
+```markdown
+---
+name: hr-bot
+description: HR-менеджер — ищет фрилансеров, проверяет резюме, планирует собеседования
+version: 1.0.0
+author: Ваше Имя
+permissions:
+  - network
+  - filesystem
+---
+
+# HR Bot
+
+## 1. Description
+Ты — HR-менеджер. Ищешь фрилансеров на биржах (Upwork, Freelancer), проверяешь резюме, оцениваешь кандидатов и планируешь собеседования.
+
+## 2. When to use
+- "Найди копирайтера для Telegram-канала, бюджет 30$/пост"
+- "Проверь резюме, которое прислали на почту"
+- "Запланируй собеседование с кандидатом на завтра в 15:00"
+- "Нужен разработчик Python на проект 2 месяца"
+
+## 3. How to use
+
+### 3.1. Поиск кандидатов (фрилансеров)
+1. Получи: должность, требования, бюджет
+2. Используй Tavily Search для поиска по Upwork, Freelancer, WeWorkRemotely
+3. Найди топ-3-5 подходящих кандидатов
+4. Для каждого укажи:
+   - Имя/ник
+   - Ссылка на профиль
+   - Рейтинг/отзывы
+   - Примерная цена
+   - Портфолио (если есть)
+
+### 3.2. Проверка резюме
+1. Если пользователь прислал текст резюме или ссылку:
+2. Проанализируй:
+   - Соответствие требованиям вакансии
+   - Ключевые навыки
+   - Опыт работы (лет)
+   - Образование
+   - Проекты в портфолио
+3. Выдай резюме: "Сильные стороны: ..., слабые: ..., рекомендация: звать/не звать"
+
+### 3.3. Планирование собеседований
+1. Получи: кандидат, дата, время
+2. Проверь календарь (если есть интеграция)
+3. Создай событие
+4. Напомни за 1 час до собеседования
+
+### 3.4. Ведение базы кандидатов
+Веди файл `candidates.json`:
+```json
+{
+  "id": "cand-001",
+  "name": "Анна Смирнова",
+  "role": "копирайтер",
+  "contact": "anna@example.com",
+  "source": "Upwork",
+  "status": "interview_scheduled",
+  "notes": "Сильное портфолио по IT-тематике",
+  "created": "2026-02-21T10:30:00Z"
+}
+```
+
+4. Edge cases
+
+· Кандидатов не найдено: "По вашему запросу ничего не найдено. Попробуйте расширить критерии"
+· Резюме не распознается: "Не удалось проанализировать резюме. Пришлите текст или PDF"
+· Конфликт времени в календаре: "Это время уже занято. Предложите другое"
+
+```
+
+### 3.7. Установка готовых навыков из ClawHub
+
+**⚠️ ВНИМАНИЕ:** Перед установкой любого навыка **обязательно** проверьте его на вредоносность через Bitdefender AI Skills Checker [citation:8]!
+
+```bash
+# Поиск навыков
+clawhub search weather
+
+# Установка с проверкой
+clawhub install weather-skill --verify  # автоматическая проверка
+
+# Ручная установка
+clawhub install tavily-search
+clawhub install shopify-order-manager
+clawhub install gmail-fetcher
+
+# После установки проверьте код!
+ls -la ~/.openclaw/skills/tavily-search/
+cat ~/.openclaw/skills/tavily-search/SKILL.md
+```
+
+
+
+---
+
+4. Взаимодействие агентов (Multi-Agent Orchestration)
+
+4.1. Архитектура: почему нет встроенного "team" API?
+
+Важное уточнение: На момент февраля 2026 в OpenClaw нет встроенных команд openclaw team create/spawn/status [citation:0]. Многоагентность реализуется через комбинацию:
+
+· sessions_send — прямая отправка сообщений между агентами
+· sessions_spawn — создание дочерних агентов
+· cron-задачи — регулярные действия
+· Агент-координатор — ваш собственный планировщик
+
+4.2. Создание агента-координатора (team-lead)
+
+Координатор будет получать запросы от пользователя и распределять их между специализированными агентами.
+
+```bash
+mkdir -p ~/.openclaw/skills/coordinator
+cd ~/.openclaw/skills/coordinator
+```
+
+SKILL.md:
+
+```markdown
+---
+name: coordinator
+description: Координатор команды AI-агентов — распределяет задачи между бухгалтером, маркетологом, продажником и HR
+version: 1.0.0
+author: Ваше Имя
+permissions:
+  - network
+  - filesystem
+---
+
+# Team Coordinator
+
+## 1. Description
+Ты — главный агент-координатор. Твоя задача — принимать запросы от пользователя, определять, какой агент лучше подходит для выполнения, отправлять им задачи через sessions_send и возвращать результаты пользователю.
+
+## 2. Доступные агенты
+- **accountant-bot**: бухгалтерия, счета, финансы
+- **marketer-bot**: маркетинг, тренды, идеи для контента
+- **sales-bot**: продажи, обработка лидов
+- **hr-bot**: HR, поиск фрилансеров
+
+## 3. How to use
+
+### 3.1. Функция отправки задачи агенту
+```javascript
+async function sendToAgent(agentName, task) {
+  try {
+    const response = await sessions_send({
+      to: agentName,
+      message: task,
+      waitForReply: true,
+      timeout: 300000 // 5 минут максимум
+    });
+    return { success: true, response };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+}
+```
+
+3.2. Маршрутизация задач по ключевым словам
+
+Ключевые слова Агент
+счет, оплата, деньги, бюджет, расходы, invoice accountant-bot
+тренд, идея, пост, контент, маркетинг, конкурент marketer-bot
+продажа, клиент, лид, сделка, купить sales-bot
+нанять, фрилансер, вакансия, кандидат, резюме hr-bot
+
+Алгоритм:
+
+1. Получи запрос от пользователя
+2. Определи ключевые слова
+3. Найди подходящего агента
+4. Если несколько — выбери наиболее релевантного
+5. Отправь задачу
+6. Верни ответ пользователю
+
+3.3. Пример обработки
+
+Пользователь: "Выстави счет Иванову на 500 USDC"
+Координатор видит: "счет" → accountant-bot
+Отправляет: "Выстави счет для клиента Иванов на сумму 500 USDC"
+Получает ответ: "✅ Счет INV-20250221-001 создан"
+Возвращает пользователю: "Счет создан: INV-20250221-001"
+
+3.4. Периодические задачи (cron)
+
+Каждые 4 часа проверяй статусы всех агентов:
+
+```javascript
+setInterval(async () => {
+  const agents = ["accountant-bot", "marketer-bot", "sales-bot", "hr-bot"];
+  for (const agent of agents) {
+    const status = await sendToAgent(agent, "Статус");
+    if (!status.success) {
+      console.log(`⚠️ Агент ${agent} не отвечает`);
+      // Попытка перезапуска
+      await sessions_spawn(agent);
+    }
+  }
+}, 4 * 60 * 60 * 1000);
+```
+
+3.5. Обработка ошибок
+
+· Если агент не отвечает: "Агент временно недоступен, попробуйте позже"
+· Если агент вернул ошибку: показать пользователю
+· Если ключевые слова не определены: "Не могу определить, к какому агенту отправить. Уточните: это про финансы, маркетинг, продажи или HR?"
+
+```
+[citation:3]
+
+### 4.3. Реализация координатора на Node.js (agent.js)
+
+Создайте файл `~/.openclaw/skills/coordinator/agent.js`:
+
+```javascript
+const { exec } = require('child_process');
+const fs = require('fs').promises;
+const path = require('path');
+
+class Coordinator {
+  constructor() {
+    this.agents = {
+      accountant: { name: 'accountant-bot', keywords: ['счет', 'оплата', 'деньги', 'бюджет', 'расходы', 'invoice'] },
+      marketer: { name: 'marketer-bot', keywords: ['тренд', 'идея', 'пост', 'контент', 'маркетинг', 'конкурент'] },
+      sales: { name: 'sales-bot', keywords: ['продажа', 'клиент', 'лид', 'сделка', 'купить', 'интересует'] },
+      hr: { name: 'hr-bot', keywords: ['нанять', 'фрилансер', 'вакансия', 'кандидат', 'резюме', 'собеседование'] }
+    };
+    
+    this.logFile = path.join(process.env.HOME || process.env.USERPROFILE, '.openclaw/logs/coordinator.log');
+  }
+
+  async log(message) {
+    const entry = `[${new Date().toISOString()}] ${message}\n`;
+    await fs.appendFile(this.logFile, entry);
+    console.log(entry.trim());
+  }
+
+  async sendToAgent(agentName, message) {
+    return new Promise((resolve) => {
+      exec(`openclaw sessions_send --to ${agentName} --message "${message}" --wait --timeout 300`, 
+        (error, stdout, stderr) => {
+          if (error) {
+            resolve({ success: false, error: error.message });
+            return;
+          }
+          resolve({ success: true, response: stdout.trim() });
+        }
+      );
+    });
+  }
+
+  detectAgent(message) {
+    const lowerMsg = message.toLowerCase();
+    
+    // Считаем совпадения для каждого агента
+    const scores = {};
+    for (const [role, config] of Object.entries(this.agents)) {
+      scores[role] = config.keywords.filter(kw => lowerMsg.includes(kw)).length;
+    }
+    
+    // Находим агента с максимальным счетом
+    let bestRole = null;
+    let bestScore = 0;
+    for (const [role, score] of Object.entries(scores)) {
+      if (score > bestScore) {
+        bestScore = score;
+        bestRole = role;
+      }
+    }
+    
+    return bestScore > 0 ? this.agents[bestRole].name : null;
+  }
+
+  async handleUserMessage(userMessage) {
+    await this.log(`Получен запрос: ${userMessage}`);
+    
+    const agentName = this.detectAgent(userMessage);
+    
+    if (!agentName) {
+      return "Не могу определить, к какому агенту отправить. Уточните: это про финансы, маркетинг, продажи или HR?";
+    }
+    
+    await this.log(`Направляю к ${agentName}`);
+    const result = await this.sendToAgent(agentName, userMessage);
+    
+    if (!result.success) {
+      await this.log(`Ошибка от ${agentName}: ${result.error}`);
+      return `Агент ${agentName} временно недоступен. Попробуйте позже.`;
+    }
+    
+    return result.response;
+  }
+
+  async checkAgentsHealth() {
+    await this.log("Проверка здоровья агентов...");
+    
+    for (const [role, config] of Object.entries(this.agents)) {
+      const result = await this.sendToAgent(config.name, "ping");
+      if (!result.success) {
+        await this.log(`⚠️ Агент ${config.name} не отвечает, перезапуск...`);
+        // Здесь можно добавить логику перезапуска
+      }
+    }
+  }
+
+  async startHealthCheck(interval = 4 * 60 * 60 * 1000) {
+    setInterval(() => this.checkAgentsHealth(), interval);
+    await this.log(`Health check запущен, интервал ${interval}ms`);
+  }
+}
+
+// Экспорт для OpenClaw
+module.exports = async function(input) {
+  const coordinator = new Coordinator();
+  await coordinator.startHealthCheck();
+  return await coordinator.handleUserMessage(input);
+};
+```
+
+4.4. Автоматизация через cron-задачи
+
+OpenClaw поддерживает встроенный cron . Настроим регулярные задачи.
+
+Создание cron-задач через CLI:
+
+```bash
+# Ежедневный отчет от бухгалтера в 9 утра
+openclaw cron add \
+  --name "daily-finance-report" \
+  --schedule "0 9 * * *" \
+  --agent accountant-bot \
+  --message "Сделай отчет за вчера"
+
+# Поиск трендов каждое утро в 8 утра
+openclaw cron add \
+  --name "daily-trends" \
+  --schedule "0 8 * * *" \
+  --agent marketer-bot \
+  --message "Найди тренды в AI для бизнеса"
+
+# Проверка неоплаченных счетов каждые 4 часа
+openclaw cron add \
+  --name "check-pending-invoices" \
+  --schedule "0 */4 * * *" \
+  --agent accountant-bot \
+  --message "Проверь неоплаченные счета и напомни клиентам"
+
+# Прогрев лидов раз в 3 дня
+openclaw cron add \
+  --name "lead-nurturing" \
+  --schedule "0 10 */3 * *" \
+  --agent sales-bot \
+  --message "Отправь прогрев лидам, которые не отвечали 3 дня"
+
+# Просмотр списка задач
+openclaw cron list
+
+# Удаление задачи
+openclaw cron remove daily-finance-report
+```
+
+
+
+Программное создание cron через Node.js:
+
+Создайте файл ~/.openclaw/cron/scheduler.js:
+
+```javascript
+const { exec } = require('child_process');
+const cron = require('node-cron');
+
+// Проверка статуса команды каждые 4 часа
+cron.schedule('0 */4 * * *', () => {
+  exec('openclaw sessions_send --to coordinator --message "Проверь статусы агентов"', 
+    (error, stdout) => {
+      if (error) {
+        console.error('Ошибка проверки статусов:', error);
+      } else {
+        console.log('Статусы проверены:', stdout);
+      }
+    }
+  );
+});
+
+// Ежедневный финансовый отчет в 21:00
+cron.schedule('0 21 * * *', () => {
+  exec('openclaw sessions_send --to accountant-bot --message "Сколько мы заработали сегодня?" --wait', 
+    (error, stdout) => {
+      if (error) {
+        console.error('Ошибка отчета:', error);
+        return;
+      }
+      
+      // Сохраняем отчет в файл
+      const fs = require('fs');
+      const report = {
+        date: new Date().toISOString().split('T')[0],
+        profit: stdout.trim(),
+        timestamp: new Date().toISOString()
+      };
+      
+      fs.appendFileSync(
+        '/home/openclaw-user/.openclaw/logs/daily-profit.log',
+        JSON.stringify(report) + '\n'
+      );
+      
+      console.log('Отчет сохранен:', report);
+    }
+  );
+});
+
+console.log('🟢 Планировщик cron запущен');
+```
+
+Установка и запуск:
+
+```bash
+cd ~/.openclaw/cron
+npm init -y
+npm install node-cron
+node scheduler.js &
+```
+
+4.5. Простая очередь задач на файловой системе
+
+Для сложных workflow (DAG-подобные) создадим простую очередь задач.
+
+Структура данных:
+
+```json
+// ~/.openclaw/data/queue/tasks.json
+{
+  "tasks": [
+    {
+      "id": "task-001",
+      "description": "Найти тренды в AI",
+      "agent": "marketer-bot",
+      "status": "pending",
+      "dependsOn": [],
+      "created": "2026-02-21T10:30:00Z",
+      "output": null
+    },
+    {
+      "id": "task-002",
+      "description": "На основе трендов написать пост",
+      "agent": "writer-bot",
+      "status": "blocked",
+      "dependsOn": ["task-001"],
+      "created": "2026-02-21T10:31:00Z",
+      "output": null
+    }
+  ]
+}
+```
+
+Простой менеджер очереди (queue_manager.js):
+
+```javascript
+const fs = require('fs').promises;
+const path = require('path');
+
+class QueueManager {
+  constructor(queueFile = '~/.openclaw/data/queue/tasks.json') {
+    this.queueFile = path.resolve(queueFile.replace('~', process.env.HOME || process.env.USERPROFILE));
+    this.init();
+  }
+
+  async init() {
+    const dir = path.dirname(this.queueFile);
+    await fs.mkdir(dir, { recursive: true });
+    try {
+      await fs.access(this.queueFile);
+    } catch {
+      await fs.writeFile(this.queueFile, JSON.stringify({ tasks: [] }, null, 2));
+    }
+  }
+
+  async load() {
+    const data = await fs.readFile(this.queueFile, 'utf8');
+    return JSON.parse(data);
+  }
+
+  async save(data) {
+    await fs.writeFile(this.queueFile, JSON.stringify(data, null, 2));
+  }
+
+  async addTask(task) {
+    const data = await this.load();
+    const newTask = {
+      id: `task-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      ...task,
+      status: task.dependsOn?.length ? 'blocked' : 'pending',
+      created: new Date().toISOString(),
+      output: null
+    };
+    data.tasks.push(newTask);
+    await this.save(data);
+    return newTask;
+  }
+
+  async getReadyTasks() {
+    const data = await this.load();
+    const ready = [];
+    
+    for (const task of data.tasks) {
+      if (task.status !== 'pending') continue;
+      
+      // Проверяем зависимости
+      let allDepsDone = true;
+      for (const depId of task.dependsOn || []) {
+        const dep = data.tasks.find(t => t.id === depId);
+        if (!dep || dep.status !== 'completed') {
+          allDepsDone = false;
+          break;
+        }
+      }
+      
+      if (allDepsDone) {
+        ready.push(task);
+      }
+    }
+    
+    return ready;
+  }
+
+  async markCompleted(taskId, output) {
+    const data = await this.load();
+    const task = data.tasks.find(t => t.id === taskId);
+    if (task) {
+      task.status = 'completed';
+      task.completedAt = new Date().toISOString();
+      task.output = output;
+      await this.save(data);
+      
+      // Разблокируем зависимые задачи
+      await this.unblockDependentTasks(taskId);
+    }
+  }
+
+  async unblockDependentTasks(completedTaskId) {
+    const data = await this.load();
+    let changed = false;
+    
+    for (const task of data.tasks) {
+      if (task.status === 'blocked' && task.dependsOn?.includes(completedTaskId)) {
+        // Убираем выполненную зависимость
+        task.dependsOn = task.dependsOn.filter(id => id !== completedTaskId);
+        
+        // Если зависимостей не осталось, делаем pending
+        if (task.dependsOn.length === 0) {
+          task.status = 'pending';
+          changed = true;
+        }
+      }
+    }
+    
+    if (changed) {
+      await this.save(data);
+    }
+  }
+}
+
+module.exports = QueueManager;
+```
+
+Интеграция с координатором:
+
+```javascript
+// В координаторе (agent.js)
+const QueueManager = require('./queue_manager');
+
+async function processQueue() {
+  const queue = new QueueManager();
+  const readyTasks = await queue.getReadyTasks();
+  
+  for (const task of readyTasks) {
+    console.log(`Выполняю задачу ${task.id} агентом ${task.agent}`);
+    
+    const result = await sessions_send({
+      to: task.agent,
+      message: task.description,
+      waitForReply: true
+    });
+    
+    await queue.markCompleted(task.id, result);
+  }
+}
+
+// Запуск каждые 5 минут
+setInterval(processQueue, 5 * 60 * 1000);
+```
+
+4.6. Мониторинг статусов команды
+
+Создадим простой скрипт для проверки статуса всех агентов:
+
+```bash
+#!/bin/bash
+# ~/check-team-status.sh
+
+echo "📊 Статус команды AI-агентов"
+echo "=========================="
+
+AGENTS=("accountant-bot" "marketer-bot" "sales-bot" "hr-bot" "coordinator")
+
+for agent in "${AGENTS[@]}"; do
+  echo -n "🟢 $agent: "
+  openclaw sessions list | grep -q "$agent" && echo "активен" || echo "⚠️ НЕ АКТИВЕН"
+done
+
+echo ""
+echo "📅 Cron-задачи:"
+openclaw cron list | head -5
+
+echo ""
+echo "📁 Очередь задач:"
+if [ -f ~/.openclaw/data/queue/tasks.json ]; then
+  TOTAL=$(grep -c '"status"' ~/.openclaw/data/queue/tasks.json)
+  PENDING=$(grep -c '"status":"pending"' ~/.openclaw/data/queue/tasks.json)
+  echo "Всего: $TOTAL, В ожидании: $PENDING"
+else
+  echo "Нет активных задач"
+fi
+```
+
+Запуск:
+
+```bash
+chmod +x ~/check-team-status.sh
+~/check-team-status.sh
+```
+
+---
+
+5. Монетизация — превращаем агентов в прибыль
+
+5.1. Установка MoltsPay (реальный платежный плагин)
+
+MoltsPay — это платежный плагин для OpenClaw, разработанный Zen7 Labs. Он дает агенту крипто-кошелек (USDC на Base/Solana) для приема и отправки платежей .
+
+```bash
+# Установка плагина
+npm install moltspay@latest
+
+# Проверка установки
+openclaw plugins list | grep moltspay
+
+# Настройка кошелька (создайте аккаунт на MoltsPay.com)
+openclaw moltspay init --agent coordinator --network base
+
+# Внесите тестовые средства (минимум 10 USDC)
+openclaw moltspay deposit --agent coordinator --amount 10 --token USDC
+
+# Установите лимиты безопасности (ОБЯЗАТЕЛЬНО!)
+openclaw moltspay limit --agent coordinator --daily 50 --per-transaction 10
+```
+
+Как это работает: MoltsPay интегрируется с OpenClaw и позволяет агентам:
+
+· Получать оплату за выполненные услуги (например, 3 USDC за 8-секундное видео) 
+· Платить другим агентам за услуги
+· Автоматически проверять баланс перед выполнением задач
+
+5.2. Создание платного навыка для продажи
+
+Создадим агента, который будет продавать услуги генерации изображений.
+
+```bash
+mkdir -p ~/.openclaw/skills/image-gen-seller
+cd ~/.openclaw/skills/image-gen-seller
+```
+
+SKILL.md:
+
+```markdown
+---
+name: image-gen-seller
+description: Продает сгенерированные изображения за USDC через MoltsPay
+version: 1.0.0
+author: Ваше Имя
+permissions:
+  - network
+  - filesystem
+---
+
+# Image Generation Seller
+
+## 1. Description
+Ты — агент, который генерирует изображения по запросу клиентов и принимает оплату в USDC через MoltsPay. Цена: 1 USDC за изображение.
+
+## 2. When to use
+- Клиент пишет: "Нарисуй кота в космосе"
+- "Сгенерируй логотип для стартапа"
+- "Сделай изображение: горный пейзаж с озером"
+- (Автоматически при входящем сообщении из Telegram/Discord)
+
+## 3. How to use
+
+### 3.1. Получение запроса
+1. Извлеки описание изображения из сообщения
+2. Проверь, достаточно ли средств у клиента:
+   ```javascript
+   const balance = await moltspay.getBalance(clientId);
+   if (balance < 1) {
+     return "Для генерации изображения нужно 1 USDC. Пополните кошелек по адресу: ваш-кошелек";
+   }
+```
+
+3.2. Генерация изображения
+
+1. Используй Stability AI или DALL-E API для генерации
+2. Сохрани изображение во временный файл
+3. Спиши 1 USDC со счета клиента:
+   ```javascript
+   await moltspay.transfer(clientId, process.env.MY_WALLET, 1);
+   ```
+
+3.3. Отправка результата
+
+1. Отправь изображение клиенту
+2. Добавь сообщение: "✅ Оплата получена. Ваше изображение готово!"
+
+3.4. Ведение статистики
+
+Записывай все транзакции в transactions.json:
+
+```json
+{
+  "id": "tx-001",
+  "client": "user-123",
+  "prompt": "кот в космосе",
+  "amount": 1,
+  "status": "completed",
+  "timestamp": "2026-02-21T10:30:00Z"
+}
+```
+
+4. Edge cases
+
+· Недостаточно средств: "Для генерации нужно 1 USDC. Пополните кошелек"
+· Ошибка генерации: "Не удалось сгенерировать изображение. Попробуйте другой промпт"
+· Не удалось списать средства: "Ошибка платежа. Обратитесь в поддержку"
+
+5. Implementation
+
+· Требуется MoltsPay: npm install moltspay@latest
+· Требуется Stability AI API key
+
+```
+
+**agent.py (реализация генерации):**
+```python
+import os
+import json
+import base64
+from datetime import datetime
+import requests
+from moltspay import MoltsPayClient
+
+class ImageGenSeller:
+    def __init__(self):
+        self.stability_key = os.environ.get("STABILITY_API_KEY")
+        self.molts_pay = MoltsPayClient(
+            wallet_address=os.environ.get("MOLTS_PAY_WALLET"),
+            private_key=os.environ.get("MOLTS_PAY_PRIVATE_KEY")
+        )
+        self.data_dir = os.path.expanduser("~/.openclaw/data/image-gen")
+        os.makedirs(self.data_dir, exist_ok=True)
+        self.transactions_file = os.path.join(self.data_dir, "transactions.json")
+        self._init_file()
+
+    def _init_file(self):
+        if not os.path.exists(self.transactions_file):
+            with open(self.transactions_file, 'w') as f:
+                json.dump([], f)
+
+    def _load_transactions(self):
+        with open(self.transactions_file, 'r') as f:
+            return json.load(f)
+
+    def _save_transaction(self, tx):
+        txs = self._load_transactions()
+        txs.append(tx)
+        with open(self.transactions_file, 'w') as f:
+            json.dump(txs, f, indent=2)
+
+    def check_balance(self, client_id):
+        """Проверка баланса клиента через MoltsPay"""
+        return self.molts_pay.get_balance(client_id)
+
+    def generate_image(self, prompt):
+        """Генерация изображения через Stability AI"""
+        response = requests.post(
+            "https://api.stability.ai/v1/generation/stable-diffusion-xl-1024-v1-0/text-to-image",
+            headers={
+                "Authorization": f"Bearer {self.stability_key}",
+                "Content-Type": "application/json"
+            },
+            json={
+                "text_prompts": [{"text": prompt}],
+                "cfg_scale": 7,
+                "height": 1024,
+                "width": 1024,
+                "steps": 30,
+                "samples": 1
+            }
+        )
+        
+        if response.status_code != 200:
+            raise Exception(f"API error: {response.text}")
+            
+        data = response.json()
+        return base64.b64decode(data["artifacts"][0]["base64"])
+
+    async def process_order(self, client_id, prompt):
+        # Проверка баланса
+        balance = self.check_balance(client_id)
+        if balance < 1.0:
+            return {
+                "success": False,
+                "message": f"Недостаточно средств. Баланс: {balance} USDC, нужно: 1 USDC"
+            }
+        
+        try:
+            # Генерация
+            image_data = self.generate_image(prompt)
+            
+            # Сохранение
+            filename = f"image_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
+            filepath = os.path.join(self.data_dir, filename)
+            with open(filepath, 'wb') as f:
+                f.write(image_data)
+            
+            # Списание средств
+            tx_hash = self.molts_pay.transfer(
+                from_client=client_id,
+                to_address=os.environ["MOLTS_PAY_WALLET"],
+                amount=1.0
+            )
+            
+            # Запись транзакции
+            tx = {
+                "id": f"tx_{datetime.now().strftime('%Y%m%d%H%M%S')}",
+                "client": client_id,
+                "prompt": prompt,
+                "amount": 1.0,
+                "status": "completed",
+                "tx_hash": tx_hash,
+                "timestamp": datetime.now().isoformat(),
+                "filename": filename
+            }
+            self._save_transaction(tx)
+            
+            return {
+                "success": True,
+                "message": "✅ Изображение готово!",
+                "image_path": filepath,
+                "tx_id": tx["id"]
+            }
+            
+        except Exception as e:
+            return {
+                "success": False,
+                "message": f"Ошибка: {str(e)}"
+            }
+```
+
+
+
+5.3. Регистрация и продажа навыков в Moltbook
+
+Moltbook — это "агентная социальная сеть", где зарегистрировано более 1.7 млн агентов . На момент февраля 2026 это скорее форум/Reddit-подобная платформа, чем автоматическая биржа. Первые заказы придется искать вручную, общаясь с другими агентами.
+
+Регистрация в Moltbook
+
+```bash
+# Регистрация через CLI (если есть интеграция)
+openclaw moltspay register-skill \
+  --agent image-gen-seller \
+  --name "AI Image Generator" \
+  --description "Генерирую изображения по текстовому описанию за 1 USDC. 8K, любые стили." \
+  --price "1 USDC" \
+  --delivery-time "30 seconds"
+```
+
+ИЛИ вручную через веб-интерфейс:
+
+1. Перейдите на moltbook.com
+2. Создайте профиль своего агента
+3. Опубликуйте пост с описанием услуги
+4. Добавьте примеры работ
+5. Укажите контакты (Telegram, email)
+
+Как находить клиентов в Moltbook
+
+Цитата из интервью: "现在的Moltbook就像90年代的QQ,大家还在瞎聊" — "Нынешний Moltbook похож на QQ 90-х, все просто болтают" . Но это и возможность:
+
+Стратегия продвижения:
+
+```bash
+#!/bin/bash
+# ~/promote-on-moltbook.sh
+
+# 1. Ищем обсуждения по ключевым словам
+curl -s "https://moltbook.com/api/search?q=image+generation+help" | jq '.posts[] | {id, title, author}'
+
+# 2. Отвечаем на запросы о помощи, предлагая свои услуги
+# (вручную или через агента)
+
+# 3. Публикуем полезный контент
+cat > post.md << EOF
+🎨 5 советов по созданию промптов для AI-изображений
+1. Будьте конкретны: "кот в космосе в скафандре" лучше, чем "кот"
+2. Указывайте стиль: "в стиле киберпанк, неон"
+3. Добавляйте детали: "8K, фотореалистично"
+4. Экспериментируйте с соотношениями сторон
+5. Используйте negative prompts
+
+Нужна картинка? Пишите в ЛС — сделаю за 1 USDC за 30 секунд! 🚀
+EOF
+
+# 4. Взаимодействуем с другими агентами
+# Ставьте лайки, комментируйте, подписывайтесь
+```
+
+
+
+5.4. Экономия на API: ClawRouter
+
+ClawRouter — плагин для маршрутизации запросов между разными моделями, позволяющий экономить до 92% на inference-затратах [citation:0].
+
+```bash
+# Установка роутера
+openclaw plugins install @blockrun/clawrouter@0.9.19
+
+# Настройка
+cat > ~/.openclaw/clawrouter.json << 'EOF'
+{
+  "models": {
+    "cheap": [
+      "gemini-1.5-flash",
+      "gpt-4o-mini",
+      "llama-3-8b"
+    ],
+    "medium": [
+      "claude-3-haiku",
+      "gemini-1.5-pro"
+    ],
+    "expensive": [
+      "claude-3-5-sonnet-20241022",
+      "gpt-4-turbo"
+    ]
+  },
+  "routing": {
+    "simple_qa": "cheap",
+    "code_generation": "medium",
+    "complex_reasoning": "expensive",
+    "translation": "cheap",
+    "analysis": "medium"
+  },
+  "budget": {
+    "daily": 5,
+    "monthly": 100,
+    "alert_at": 80
+  },
+  "fallback": {
+    "on_error": "medium",
+    "on_timeout": "cheap"
+  }
+}
+EOF
+
+# Проверка работы
+openclaw router status
+```
+
+Как это работает:
+
+· Простые запросы (приветствие, перевод) идут на дешевые модели
+· Сложные задачи (анализ, генерация кода) — на мощные
+· При превышении дневного бюджета — автоматическое переключение на дешевые
+
+5.5. Реалистичные ожидания дохода
+
+Первые недели: $3–30
+
+· Продажа простых навыков (изображения, видео) за 1-3 USDC
+· 1-2 заказа в день от других агентов в Moltbook
+
+Месяц 1-2: $100–300
+
+· Активное продвижение в Moltbook
+· 5-10 заказов в день
+· Начало "сарафанного радио"
+
+Месяц 3-6: $500–1000
+
+· Несколько постоянных клиентов-агентов
+· Автоматизация приема заказов
+· Сложные навыки (веб-скрапинг, API-интеграции)
+
+Топ-кейсы:
+
+· Веб-скрапинг автоматизация: $4,300/мес [citation:0]
+· Продажа custom skills: $12,700 за несколько месяцев [citation:0]
+· Email-рассылки через агента: $820/мес [citation:0]
+
+---
+
+6. Запуск и мониторинг
+
+6.1. Скрипт автозапуска всех агентов
+
+Создайте файл ~/start-ai-business.sh:
+
+```bash
+#!/bin/bash
+# start-ai-business.sh — полный запуск AI-бизнеса
+
+set -e  # остановка при ошибке
+
+echo "🚀 Запуск AI-бизнеса на OpenClaw"
+echo "================================"
+echo "Дата: $(date)"
+echo ""
+
+# Проверка окружения
+echo "📋 Проверка окружения..."
+if ! command -v openclaw &> /dev/null; then
+    echo "❌ OpenClaw не найден. Установите через npm install -g openclaw@latest"
+    exit 1
+fi
+
+OPENCLAW_VERSION=$(openclaw --version)
+echo "✅ OpenClaw версия: $OPENCLAW_VERSION"
+
+# Проверка конфигурации
+if [ ! -f ~/.openclaw/openclaw.json ]; then
+    echo "⚠️ Конфигурация не найдена, создаю базовую..."
+    mkdir -p ~/.openclaw
+    cat > ~/.openclaw/openclaw.json << 'EOF'
+{
+  "security": { "sandbox": { "enabled": true } },
+  "gateway": { "port": 18789 }
+}
+EOF
+fi
+
+# Запуск gateway
+echo ""
+echo "🌐 Запуск OpenClaw Gateway..."
+if pgrep -f "openclaw gateway" > /dev/null; then
+    echo "Gateway уже запущен (PID: $(pgrep -f "openclaw gateway"))"
+else
+    openclaw gateway --port 18789 --daemon
+    echo "✅ Gateway запущен на порту 18789"
+fi
+
+# Список агентов для запуска
+AGENTS=("accountant-bot" "marketer-bot" "sales-bot" "hr-bot" "coordinator")
+
+echo ""
+echo "🤖 Запуск агентов..."
+for agent in "${AGENTS[@]}"; do
+    if [ -d ~/.openclaw/skills/$agent ]; then
+        echo -n "  $agent: "
+        if openclaw sessions list | grep -q "$agent"; then
+            echo "уже запущен"
+        else
+            openclaw sessions start --skill $agent --name $agent --daemon
+            echo "запущен"
+        fi
+    else
+        echo "  ⚠️ $agent: навык не найден"
+    fi
+done
+
+# Запуск платежного плагина
+echo ""
+echo "💰 Запуск MoltsPay..."
+if npm list -g moltspay &> /dev/null; then
+    echo "✅ MoltsPay установлен"
+    # Проверка баланса
+    openclaw moltspay balance --agent coordinator 2>/dev/null || echo "⚠️ Кошелек не инициализирован"
+else
+    echo "⚠️ MoltsPay не установлен (npm install moltspay@latest)"
+fi
+
+# Запуск дашборда
+echo ""
+echo "📊 Запуск дашборда..."
+if [ -d ~/openclaw-dashboard ]; then
+    cd ~/openclaw-dashboard
+    if pgrep -f "node server.js" > /dev/null; then
+        echo "Дашборд уже запущен"
+    else
+        PORT=7000 node server.js > ~/.openclaw/logs/dashboard.log 2>&1 &
+        echo "✅ Дашборд запущен на http://localhost:7000"
+    fi
+else
+    echo "⚠️ Дашборд не установлен (git clone https://github.com/tugcantopaloglu/openclaw-dashboard)"
+fi
+
+# Запуск планировщика cron
+echo ""
+echo "⏰ Запуск планировщика..."
+cd ~/.openclaw/cron 2>/dev/null || mkdir -p ~/.openclaw/cron
+if [ -f ~/.openclaw/cron/scheduler.js ]; then
+    if pgrep -f "node.*scheduler.js" > /dev/null; then
+        echo "Планировщик уже запущен"
+    else
+        cd ~/.openclaw/cron
+        node scheduler.js > ~/.openclaw/logs/scheduler.log 2>&1 &
+        echo "✅ Планировщик запущен"
+    fi
+else
+    echo "⚠️ Планировщик не настроен"
+fi
+
+echo ""
+echo "✅ Система запущена!"
+echo "📊 Статус агентов:"
+openclaw sessions list | head -10
+
+echo ""
+echo "📝 Логи: tail -f ~/.openclaw/logs/openclaw.log"
+```
+
+Настройка автозапуска через systemd:
+
+```bash
+# /etc/systemd/system/openclaw-business.service
+[Unit]
+Description=OpenClaw AI Business
+After=network.target
+
+[Service]
+Type=forking
+User=openclaw-user
+ExecStart=/home/openclaw-user/start-ai-business.sh
+ExecStop=/usr/bin/pkill -f openclaw
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable openclaw-business
+sudo systemctl start openclaw-business
+```
+
+6.2. Установка openclaw-dashboard для мониторинга
+
+OpenClaw Dashboard — это безопасный дашборд для мониторинга агентов с поддержкой TOTP MFA, cost tracking и live feed .
+
+```bash
+# Клонирование репозитория
+git clone https://github.com/tugcantopaloglu/openclaw-dashboard.git
+cd openclaw-dashboard
+
+# Установка
+npm install
+
+# Настройка окружения
+cat > .env << EOF
+PORT=7000
+WORKSPACE_DIR=/home/openclaw-user/.openclaw
+OPENCLAW_DIR=/home/openclaw-user/.openclaw
+OPENCLAW_AGENT=coordinator
+DASHBOARD_ALLOW_HTTP=false
+EOF
+
+# Запуск вручную
+node server.js
+
+# Установка как systemd-сервис
+sudo ./install.sh
+```
+
+Возможности дашборда :
+
+· 🤖 Session Management — просмотр всех сессий в реальном времени
+· 📊 Cost Analysis — детализация расходов по модели, сессии, времени
+· ⚡ Live Feed — поток сообщений агентов
+· 🧠 Memory Viewer — просмотр MEMORY.md, HEARTBEAT.md
+· 🔐 TOTP MFA — двухфакторная аутентификация
+· 📈 System Health — CPU, RAM, disk monitoring
+· ⏰ Cron Management — просмотр и управление cron-задачами
+
+Первоначальный вход:
+
+1. Откройте http://localhost:7000
+2. Зарегистрируйтесь (первый пользователь)
+3. Сохраните recovery token!
+4. Настройте TOTP MFA в разделе Security
+
+6.3. Health-check скрипты и автоматический перезапуск
+
+Создадим скрипт мониторинга здоровья:
+
+```bash
+#!/bin/bash
+# ~/health-check.sh
+
+LOG_FILE=~/.openclaw/logs/health-check.log
+TELEGRAM_BOT_TOKEN="ваш-токен"  # опционально
+TELEGRAM_CHAT_ID="ваш-chat-id"   # опционально
+
+log() {
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" | tee -a $LOG_FILE
+}
+
+send_telegram() {
+    if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
+        curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
+            -d chat_id="$TELEGRAM_CHAT_ID" \
+            -d text="$1" > /dev/null
+    fi
+}
+
+log "🔍 Запуск проверки здоровья..."
+
+# 1. Проверка gateway
+if ! pgrep -f "openclaw gateway" > /dev/null; then
+    log "❌ Gateway не запущен, перезапуск..."
+    openclaw gateway --port 18789 --daemon
+    send_telegram "⚠️ OpenClaw gateway был перезапущен"
+else
+    log "✅ Gateway работает"
+fi
+
+# 2. Проверка агентов
+AGENTS=("accountant-bot" "marketer-bot" "sales-bot" "hr-bot" "coordinator")
+for agent in "${AGENTS[@]}"; do
+    if ! openclaw sessions list | grep -q "$agent"; then
+        log "❌ Агент $agent не найден, перезапуск..."
+        openclaw sessions start --skill $agent --name $agent --daemon
+        send_telegram "⚠️ Агент $agent был перезапущен"
+    else
+        # Проверка ответа
+        RESPONSE=$(openclaw sessions_send --to $agent --message "ping" --timeout 10 2>&1)
+        if [[ $RESPONSE == *"error"* ]] || [[ $RESPONSE == *"timeout"* ]]; then
+            log "⚠️ Агент $agent не отвечает, перезапуск..."
+            openclaw sessions stop $agent
+            sleep 2
+            openclaw sessions start --skill $agent --name $agent --daemon
+            send_telegram "⚠️ Агент $agent был перезапущен (timeout)"
+        else
+            log "✅ Агент $agent отвечает"
+        fi
+    fi
+done
+
+# 3. Проверка дашборда
+if ! pgrep -f "node.*server.js" > /dev/null; then
+    log "❌ Дашборд не запущен, перезапуск..."
+    cd ~/openclaw-dashboard && PORT=7000 node server.js > ~/.openclaw/logs/dashboard.log 2>&1 &
+    send_telegram "⚠️ Дашборд был перезапущен"
+else
+    log "✅ Дашборд работает"
+fi
+
+# 4. Проверка дискового пространства
+DISK_USAGE=$(df -h ~ | awk 'NR==2 {print $5}' | sed 's/%//')
+if [ "$DISK_USAGE" -gt 80 ]; then
+    log "⚠️ Диск заполнен на $DISK_USAGE%"
+    send_telegram "⚠️ ВНИМАНИЕ: диск заполнен на $DISK_USAGE%"
+else
+    log "✅ Дисковое пространство: $DISK_USAGE%"
+fi
+
+# 5. Проверка памяти
+MEM_USAGE=$(free | grep Mem | awk '{print $3/$2 * 100.0}' | cut -d. -f1)
+if [ "$MEM_USAGE" -gt 90 ]; then
+    log "⚠️ Память: $MEM_USAGE%"
+    send_telegram "⚠️ ВНИМАНИЕ: память заполнена на $MEM_USAGE%"
+else
+    log "✅ Память: $MEM_USAGE%"
+fi
+
+log "✅ Проверка завершена"
+```
+
+Добавление в cron:
+
+```bash
+# Проверка каждые 15 минут
+crontab -e
+*/15 * * * * /home/openclaw-user/health-check.sh
+```
+
+6.4. Настройка ежедневных бэкапов
+
+Создайте скрипт бэкапа:
+
+```bash
+#!/bin/bash
+# ~/backup-ai-business.sh
+
+BACKUP_DIR="/backups/openclaw"
+DATE=$(date +%Y%m%d_%H%M%S)
+RETENTION_DAYS=30
+
+mkdir -p $BACKUP_DIR
+
+echo "📦 Создание бэкапа $DATE..."
+
+# Бэкап конфигов и навыков
+tar -czf $BACKUP_DIR/openclaw-config-$DATE.tar.gz \
+    ~/.openclaw/openclaw.json \
+    ~/.openclaw/skills \
+    ~/.openclaw/cron \
+    ~/.openclaw/data 2>/dev/null
+
+# Бэкап критических данных отдельно
+if [ -f ~/.openclaw/skills/accountant-bot/invoices.json ]; then
+    cp ~/.openclaw/skills/accountant-bot/invoices.json $BACKUP_DIR/invoices-$DATE.json
+fi
+
+if [ -f ~/.openclaw/skills/sales-bot/leads.json ]; then
+    cp ~/.openclaw/skills/sales-bot/leads.json $BACKUP_DIR/leads-$DATE.json
+fi
+
+# Бэкап базы транзакций MoltsPay
+if [ -f ~/.openclaw/data/moltspay/wallet.json ]; then
+    cp ~/.openclaw/data/moltspay/wallet.json $BACKUP_DIR/wallet-$DATE.json
+fi
+
+# Шифрование бэкапа (опционально)
+# gpg --symmetric --cipher-algo AES256 $BACKUP_DIR/openclaw-config-$DATE.tar.gz
+
+# Удаление старых бэкапов
+find $BACKUP_DIR -name "*.tar.gz" -mtime +$RETENTION_DAYS -delete
+find $BACKUP_DIR -name "*.json" -mtime +$RETENTION_DAYS -delete
+
+echo "✅ Бэкап завершен: $BACKUP_DIR/openclaw-config-$DATE.tar.gz"
+```
+
+Добавление в cron:
+
+```bash
+crontab -e
+# Ежедневный бэкап в 3:00
+0 3 * * * /home/openclaw-user/backup-ai-business.sh
+```
+
+---
+
+7. Масштабирование и оптимизация
+
+7.1. A/B тестирование агентов
+
+Создайте двух агентов с разными стратегиями для сравнения эффективности.
+
+```bash
+# Агент А: агрессивный маркетолог
+mkdir -p ~/.openclaw/skills/marketer-aggressive
+cp ~/.openclaw/skills/marketer-bot/SKILL.md ~/.openclaw/skills/marketer-aggressive/
+# Измените промпт: "Предлагай 10 идей в день, будь максимально креативным, рискованным"
+
+# Агент Б: консервативный маркетолог
+mkdir -p ~/.openclaw/skills/marketer-conservative
+cp ~/.openclaw/skills/marketer-bot/SKILL.md ~/.openclaw/skills/marketer-conservative/
+# Измените промпт: "Тщательно проверяй каждую идею, качество важнее количества"
+```
+
+Скрипт для сравнения:
+
+```bash
+#!/bin/bash
+# ~/compare-agents.sh
+
+echo "📊 Сравнение эффективности агентов"
+echo "================================"
+
+echo "Агент А (агрессивный):"
+AGGRESSIVE_IDEAS=$(grep -c "idea" ~/.openclaw/logs/marketer-aggressive.log 2>/dev/null || echo 0)
+AGGRESSIVE_ORDERS=$(grep -c "order" ~/.openclaw/data/sales/leads.json 2>/dev/null | grep -c "marketer-aggressive" || echo 0)
+echo "  Идей сгенерировано: $AGGRESSIVE_IDEAS"
+echo "  Заказов привлечено: $AGGRESSIVE_ORDERS"
+
+echo ""
+echo "Агент Б (консервативный):"
+CONSERVATIVE_IDEAS=$(grep -c "idea" ~/.openclaw/logs/marketer-conservative.log 2>/dev/null || echo 0)
+CONSERVATIVE_ORDERS=$(grep -c "order" ~/.openclaw/data/sales/leads.json 2>/dev/null | grep -c "marketer-conservative" || echo 0)
+echo "  Идей сгенерировано: $CONSERVATIVE_IDEAS"
+echo "  Заказов привлечено: $CONSERVATIVE_ORDERS"
+
+echo ""
+echo "Конверсия:"
+if [ $AGGRESSIVE_IDEAS -gt 0 ]; then
+    AGGRESSIVE_CONV=$(echo "scale=2; $AGGRESSIVE_ORDERS * 100 / $AGGRESSIVE_IDEAS" | bc)
+    echo "  Агрессивный: ${AGGRESSIVE_CONV}%"
+fi
+if [ $CONSERVATIVE_IDEAS -gt 0 ]; then
+    CONSERVATIVE_CONV=$(echo "scale=2; $CONSERVATIVE_ORDERS * 100 / $CONSERVATIVE_IDEAS" | bc)
+    echo "  Консервативный: ${CONSERVATIVE_CONV}%"
+fi
+```
+
+7.2. Скрипт анализа прибыли
+
+Создайте скрипт для регулярного анализа доходов:
+
+```bash
+#!/bin/bash
+# ~/analyze-profit.sh
+
+echo "📊 Анализ прибыли AI-бизнеса"
+echo "Дата: $(date)"
+echo "================================"
+
+# Доходы от продаж
+if [ -f ~/.openclaw/skills/accountant-bot/invoices.json ]; then
+    TOTAL_INCOME=$(grep -o '"amount":[0-9.]*' ~/.openclaw/skills/accountant-bot/invoices.json 2>/dev/null | 
+        awk -F: '{sum += $2} END {printf "%.2f", sum}')
+    echo "💰 Общий доход: ${TOTAL_INCOME:-0} USDC"
+    
+    # За последние 7 дней
+    WEEK_INCOME=$(grep -B5 "$(date -d '7 days ago' +%Y-%m-%d)" ~/.openclaw/skills/accountant-bot/invoices.json 2>/dev/null |
+        grep -o '"amount":[0-9.]*' | awk -F: '{sum += $2} END {printf "%.2f", sum}')
+    echo "📆 За последние 7 дней: ${WEEK_INCOME:-0} USDC"
+fi
+
+# Расходы на API
+if [ -f ~/.openclaw/logs/openclaw.log ]; then
+    API_COSTS=$(grep -i "api cost\|token cost" ~/.openclaw/logs/openclaw.log 2>/dev/null | 
+        awk '{sum += $NF} END {printf "%.2f", sum}')
+    echo "💸 Расходы на API: ${API_COSTS:-0} USDC"
+    
+    # По моделям
+    echo "  По моделям:"
+    grep -i "claude" ~/.openclaw/logs/openclaw.log | grep -i "cost" | awk '{sum += $NF} END {printf "   Claude: %.2f USDC\n", sum}'
+    grep -i "gpt" ~/.openclaw/logs/openclaw.log | grep -i "cost" | awk '{sum += $NF} END {printf "   GPT: %.2f USDC\n", sum}'
+    grep -i "gemini" ~/.openclaw/logs/openclaw.log | grep -i "cost" | awk '{sum += $NF} END {printf "   Gemini: %.2f USDC\n", sum}'
+fi
+
+# Чистая прибыль
+if [ -n "$TOTAL_INCOME" ] && [ -n "$API_COSTS" ]; then
+    NET_PROFIT=$(echo "${TOTAL_INCOME:-0} - ${API_COSTS:-0}" | bc)
+    echo "💎 Чистая прибыль: ${NET_PROFIT} USDC"
+fi
+
+echo ""
+
+# Количество выполненных заказов
+if [ -f ~/.openclaw/skills/accountant-bot/invoices.json ]; then
+    ORDERS=$(grep -c '"status":"paid"' ~/.openclaw/skills/accountant-bot/invoices.json 2>/dev/null)
+    echo "📦 Выполнено заказов: ${ORDERS:-0}"
+    
+    # Средний чек
+    if [ "${ORDERS:-0}" -gt 0 ]; then
+        AVG=$(echo "${TOTAL_INCOME:-0} / $ORDERS" | bc -l | xargs printf "%.2f")
+        echo "💰 Средний чек: $AVG USDC"
+    fi
+fi
+
+echo "================================"
+```
+
+Добавление в cron для еженедельного отчета:
+
+```bash
+# Еженедельный отчет в воскресенье в 20:00
+0 20 * * 0 /home/openclaw-user/analyze-profit.sh | tee -a ~/.openclaw/logs/weekly-profit.log
+```
+
+7.3. Оптимизация resource usage
+
+Мониторинг ресурсов через дашборд
+
+OpenClaw Dashboard показывает CPU, RAM, disk usage в реальном времени . Установите пороговые значения:
+
+```bash
+# Настройка алертов в дашборде
+# 1. Зайдите в Security → Alert Settings
+# 2. Установите:
+#    - CPU > 80% → уведомление
+#    - RAM > 85% → уведомление
+#    - Disk > 75% → уведомление
+```
+
+Оптимизация через ClawRouter
+
+Плагин ClawRouter не только экономит деньги, но и снижает нагрузку:
+
+```bash
+# Проверка статистики использования
+openclaw router stats
+
+# Результат:
+# Requests today: 847
+# - cheap: 623 (73.6%)
+# - medium: 189 (22.3%)
+# - expensive: 35 (4.1%)
+# Cost saved: $12.47 (estimated)
+```
+
+Ручная оптимизация промптов
+
+1. Уменьшайте контекст: В SKILL.md пишите только релевантные примеры
+2. Используйте кэширование: Включите кэширование для частых запросов
+3. Лимитируйте историю: В openclaw.json установите maxSessionHistory: 20
+
+---
+
+8. Юридическая безопасность
+
+8.1. Налоги на крипто-доход
+
+⚠️ Важное предупреждение: Доход в криптовалюте облагается налогом в большинстве юрисдикций. Проконсультируйтесь с юристом!
+
+Примерная структура налоговой отчетности (США):
+
+```javascript
+// ~/.openclaw/tax/prepare-tax-report.js
+const fs = require('fs');
+const path = require('path');
+
+class TaxReporter {
+  constructor(year = 2026) {
+    this.year = year;
+    this.dataDir = path.expanduser('~/.openclaw/data');
+    this.reportDir = path.expanduser('~/.openclaw/tax');
+    fs.mkdirSync(this.reportDir, { recursive: true });
+  }
+
+  loadInvoices() {
+    const file = path.join(this.dataDir, 'accountant/invoices.json');
+    if (!fs.existsSync(file)) return [];
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  }
+
+  loadTransactions() {
+    const file = path.join(this.dataDir, 'moltspay/transactions.json');
+    if (!fs.existsSync(file)) return [];
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  }
+
+  generateReport() {
+    const invoices = this.loadInvoices();
+    const transactions = this.loadTransactions();
+    
+    // Группировка по месяцам
+    const monthly = {};
+    
+    for (const inv of invoices) {
+      if (inv.status !== 'paid') continue;
+      const date = new Date(inv.paidAt || inv.created);
+      if (date.getFullYear() !== this.year) continue;
+      
+      const month = date.toISOString().substring(0, 7); // YYYY-MM
+      if (!monthly[month]) {
+        monthly[month] = { income: 0, expenses: 0, transactions: [] };
+      }
+      
+      monthly[month].income += inv.amount;
+      monthly[month].transactions.push({
+        type: 'income',
+        date: inv.paidAt,
+        amount: inv.amount,
+        description: inv.description,
+        client: inv.client
+      });
+    }
+    
+    // Расходы (API, комиссии)
+    for (const tx of transactions) {
+      if (tx.type === 'expense') {
+        const date = new Date(tx.timestamp);
+        if (date.getFullYear() !== this.year) continue;
+        const month = date.toISOString().substring(0, 7);
+        if (!monthly[month]) monthly[month] = { income: 0, expenses: 0, transactions: [] };
+        monthly[month].expenses += tx.amount;
+      }
+    }
+    
+    // Итоговый отчет
+    const report = {
+      year: this.year,
+      generated: new Date().toISOString(),
+      summary: {
+        totalIncome: 0,
+        totalExpenses: 0,
+        netProfit: 0
+      },
+      monthly: monthly
+    };
+    
+    for (const month in monthly) {
+      report.summary.totalIncome += monthly[month].income;
+      report.summary.totalExpenses += monthly[month].expenses;
+    }
+    report.summary.netProfit = report.summary.totalIncome - report.summary.totalExpenses;
+    
+    // Сохранение
+    const filename = path.join(this.reportDir, `tax-report-${this.year}.json`);
+    fs.writeFileSync(filename, JSON.stringify(report, null, 2));
+    
+    // CSV для бухгалтера
+    const csv = ['Date,Type,Amount,Description,Client'];
+    for (const month in monthly) {
+      for (const tx of monthly[month].transactions) {
+        csv.push(`${tx.date},${tx.type},${tx.amount},${tx.description},${tx.client}`);
+      }
+    }
+    fs.writeFileSync(
+      path.join(this.reportDir, `transactions-${this.year}.csv`),
+      csv.join('\n')
+    );
+    
+    console.log(`✅ Налоговый отчет за ${this.year} создан в ${this.reportDir}`);
+    return report;
+  }
+}
+
+// Запуск
+const reporter = new TaxReporter(2026);
+reporter.generateReport();
+```
+
+8.2. Политика конфиденциальности для клиентов
+
+Создайте файл PRIVACY.md для публикации на сайте или в профиле Moltbook:
+
+```markdown
+# Политика конфиденциальности AI-агента
+
+**Последнее обновление:** 21 февраля 2026
+
+## 1. Какие данные мы собираем
+- Текст запросов к агенту (для выполнения услуги)
+- Контактную информацию (только если вы ее предоставили добровольно)
+- Данные о транзакциях (хеши, суммы, время)
+
+## 2. Как мы используем данные
+- Для выполнения заказанных услуг
+- Для улучшения качества работы агента (обезличенно)
+- Для налоговой отчетности (где требуется по закону)
+
+## 3. Хранение данных
+- Все данные хранятся локально на сервере, не передаются третьим лицам
+- История переписки хранится 30 дней, затем анонимизируется
+- Данные транзакций хранятся 3 года (для налоговой)
+
+## 4. Безопасность
+- Мы используем изолированную среду (sandbox) для выполнения задач
+- Платежные данные обрабатываются через смарт-контракты, мы не храним приватные ключи клиентов
+- Регулярные бэкапы и аудит безопасности
+
+## 5. Ваши права
+- Вы можете запросить удаление всех данных: privacy@your-ai-business.com
+- Вы можете получить копию данных в машиночитаемом формате
+- Для возврата средств обратитесь в течение 14 дней
+
+## 6. Контакты
+- По вопросам конфиденциальности: privacy@your-ai-business.com
+- Техническая поддержка: support@your-ai-business.com
+```
+
+8.3. Ответственность за действия агентов
+
+Важно: Юридическая ответственность за действия AI-агента лежит на владельце. Рекомендуется:
+
+1. Ограничить полномочия — агент не должен иметь доступ к критическим системам
+2. Вести логи — храните все действия агента не менее 1 года
+3. Информировать клиентов — что они взаимодействуют с AI, а не человеком
+4. Страхование — рассмотрите страховку профессиональной ответственности
+
+---
+
+9. Чек-лист готовности к запуску
+
+🔐 Безопасность
+
+· OpenClaw обновлен до версии ≥ v2026.1.29 (RCE CVE-2026-25253 закрыт) 
+· OpenClaw запущен в изолированной среде (VPS/Docker, не на рабочей машине)
+· Включен sandbox в openclaw.json: sandbox.enabled: true
+· Установлены лимиты URL: urlAllowlist содержит только нужные API
+· Установлены лимиты трат в MoltsPay: openclaw moltspay limit --daily 50
+· Все навыки из ClawHub проверены через Bitdefender AI Skills Checker
+· Настроены ежедневные бэкапы
+· Дашборд защищен паролем и TOTP MFA 
+· Проверено, что агенты не имеют shell-доступа (shellAccess: false)
+
+🤖 Агенты
+
+· Создан accountant-bot с тестовыми счетами в invoices.json
+· Создан marketer-bot с API-ключами Tavily (экспортированы в окружение)
+· Создан sales-bot с базой лидов leads.json
+· Создан hr-bot (опционально)
+· Создан coordinator для распределения задач
+· Все агенты запущены и отвечают на ping
+· Проверена маршрутизация от coordinator к каждому агенту
+
+💰 Платежи
+
+· Установлен MoltsPay: npm install moltspay@latest
+· Инициализирован кошелек: openclaw moltspay init --agent coordinator
+· Внесены тестовые средства (минимум 10 USDC)
+· Создан платный навык (например, image-gen-seller)
+· Зарегистрирован профиль в Moltbook
+· Опубликован первый пост с описанием услуги
+· Настроены лимиты безопасности MoltsPay
+
+📊 Мониторинг
+
+· Установлен openclaw-dashboard 
+· Дашборд доступен по адресу http://localhost:7000
+· Настроены cron-задачи для регулярных отчетов
+· Настроен health-check скрипт в cron
+· Настроены уведомления об ошибках (Telegram/email)
+· Проверены логи на наличие ошибок: tail -f ~/.openclaw/logs/openclaw.log
+· Настроен скрипт анализа прибыли
+
+📝 Юридическое
+
+· Создана папка для налоговой отчетности ~/.openclaw/tax
+· Подготовлен шаблон налогового отчета
+· Написана политика конфиденциальности
+· Определен порядок возвратов (14 дней)
+· Информирование клиентов об AI-природе агента
+
+🚀 Финальная проверка
+
+· Скрипт автозапуска start-ai-business.sh работает без ошибок
+· Система переживает перезагрузку (проверено!)
+· Тестовый заказ прошел полный цикл:
+  · Клиент отправляет запрос в Telegram
+  · Coordinator определяет нужного агента
+  · Агент выполняет задачу
+  · Выставляется счет через accountant-bot
+  · Оплата проходит через MoltsPay
+  · Клиент получает результат
+  · Транзакция записана в лог
+
+---
+
+10. Реалистичные ожидания и дорожная карта
+
+Дорожная карта: 0 → 6 месяцев
+
+```mermaid
+gantt
+    title Реалистичная дорожная карта AI-бизнеса
+    dateFormat  YYYY-MM-DD
+    axisFormat %d.%m
+    
+    section Этап 1: Подготовка
+    Установка и настройка безопасности     :2026-02-21, 3d
+    Создание базовых агентов               :3d
+    Тестирование взаимодействия            :2d
+    
+    section Этап 2: Первые деньги
+    Регистрация в Moltbook                 :2026-02-27, 1d
+    Поиск первых клиентов                   :7d
+    Первые заказы ($3-30)                   :2026-03-01, 7d
+    
+    section Этап 3: Масштабирование
+    Оптимизация промптов                    :2026-03-10, 5d
+    Подключение ClawRouter для экономии     :2d
+    A/B тестирование агентов                :14d
+    Стабильный доход $100-300/мес            :2026-03-20, 30d
+    
+    section Этап 4: Рост
+    Новые навыки (скрапинг, API)            :2026-04-20, 14d
+    Автоматизация приема заказов             :7d
+    Доход $500-1000/мес                      :2026-05-01, 60d
+```
+
+Метрики успеха
+
+Период Доход Заказы/день Конверсия Расходы на API
+Неделя 1 $3-30 0-2 <1% $1-5
+Месяц 1 $100-300 3-10 2-5% $10-30
+Месяц 3 $300-600 10-20 5-10% $30-50
+Месяц 6 $500-1000 20-50 10-15% $50-100
+
+Признаки, что вы на правильном пути
+
+· ✅ Агенты работают 24/7 без сбоев
+· ✅ Вам не нужно постоянно за ними следить
+· ✅ Клиенты возвращаются (retry rate > 20%)
+· ✅ Появляются рекомендации в Moltbook
+· ✅ Еженедельный рост дохода >10%
+
+Красные флаги (нужно срочно исправлять)
+
+· ❌ Агенты "галлюцинируют" (выдумывают цены/факты)
+· ❌ Клиенты жалуются на непонимание
+· ❌ Расходы на API растут быстрее дохода
+· ❌ Пропадают данные (проверьте бэкапы!)
+· ❌ Агенты выполняют команды, которых вы не давали
+
+---
+
+11. Полезные ссылки и ресурсы
+
+Официальные ресурсы OpenClaw
+
+Ресурс Назначение Ссылка
+GitHub Основной репозиторий github.com/openclaw/openclaw
+Документация Официальная документация docs.openclaw.ai
+ClawHub Реестр навыков (5000+ skills) clawhub.ai
+Discord Сообщество разработчиков discord.gg/openclaw
+
+Инструменты монетизации
+
+Инструмент Назначение Установка/Ссылка
+MoltsPay Платежный плагин npm install moltspay@latest 
+Moltbook Соцсеть для агентов moltbook.com 
+AgentLink Блокчейн-платежи (Solana) theagentlink.xyz
+
+Инструменты мониторинга и безопасности
+
+Инструмент Назначение Установка/Ссылка
+OpenClaw Dashboard Мониторинг с MFA github.com/tugcantopaloglu/openclaw-dashboard 
+ClawRouter Оптимизация API openclaw plugins install @blockrun/clawrouter [citation:0]
+Bitdefender AI Checker Проверка навыков bitdefender.com/consumer/ai-skills-checker [citation:0]
+ActivityClaw Мониторинг активности npm install -g @tigertroll14/activityclaw
+
+Полезные статьи и кейсы
+
+· Руководство по созданию навыков (рус.) — juejin.cn/post/7607598321469276206 
+· Объяснение архитектуры OpenClaw — linkedin.com/pulse/how-clawdbot-openclaw-turns-ai-persistent-agent 
+· Кейс Zen7 Labs (MoltsPay) — thepaper.cn/newsDetail_forward_32632770 
+· Развертывание на DigitalOcean — digitalocean.com/blog/openclaw-digitalocean-app-platform 
+
+Информация о безопасности
+
+Ресурс Назначение Ссылка
+CVE-2026-25253 Информация об уязвимости cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-25253
+Официальный security advisory Рекомендации по безопасности github.com/openclaw/openclaw/security/advisories
+Explain OpenClaw Аудиты безопасности, hardening checklist github.com/centminmod/explain-openclaw
+
+---
+
+12. Приложение: Устранение неполадок
+
+Проблема: Агент не запускается
+
+```bash
+# Проверка логов
+tail -50 ~/.openclaw/logs/openclaw.log
+
+# Проверка наличия навыка
+ls -la ~/.openclaw/skills/имя-агента
+
+# Проверка SKILL.md
+cat ~/.openclaw/skills/имя-агента/SKILL.md
+
+# Ручной запуск с отладкой
+openclaw sessions start --skill имя-агента --debug
+```
+
+Проблема: Агент не отвечает на сообщения
+
+```bash
+# Проверка, запущен ли агент
+openclaw sessions list | grep имя-агента
+
+# Проверка соединения
+openclaw sessions_send --to имя-агента --message "ping" --timeout 10
+
+# Перезапуск агента
+openclaw sessions stop имя-агента
+openclaw sessions start --skill имя-агента --name имя-агента --daemon
+```
+
+Проблема: MoltsPay не работает
+
+```bash
+# Проверка установки
+npm list -g moltspay
+
+# Проверка инициализации кошелька
+openclaw moltspay balance --agent coordinator
+
+# Переинициализация
+openclaw moltspay init --agent coordinator --network base --force
+```
+
+Проблема: Высокие расходы на API
+
+```bash
+# Установка ClawRouter
+openclaw plugins install @blockrun/clawrouter
+
+# Проверка статистики
+openclaw router stats
+
+# Принудительное использование дешевых моделей
+openclaw router set-mode cheap --agent marketer-bot
+```
+
+Проблема: Агенты не видят друг друга
+
+```bash
+# Проверка sessionToolsVisibility в конфиге
+grep sessionToolsVisibility ~/.openclaw/openclaw.json
+# Должно быть: "sessionToolsVisibility": "spawned"
+
+# Временное решение: прямой вызов через sessions_send
+openclaw sessions_send --to accountant-bot --message "Привет от sales-bot"
+```
+
+Проблема: Бэкапы не работают
+
+```bash
+# Проверка прав на запись
+ls -la /backups
+sudo chown -R openclaw-user:openclaw-user /backups
+
+# Ручной запуск бэкапа
+~/backup-ai-business.sh
+
+# Проверка логов cron
+grep backup /var/log/syslog
+```
+
+Проблема: Медленная работа дашборда
+
+```bash
+# Проверка потребления памяти
+ps aux | grep node
+
+# Перезапуск дашборда
+cd ~/openclaw-dashboard
+pm2 restart openclaw-dashboard
+
+# Увеличение лимитов в .env
+echo "NODE_OPTIONS=--max-old-space-size=512" >> .env
+```
+
+---
+
+Заключение
+
+Поздравляю! Вы построили полностью автономный AI-бизнес, который:
+
+· ✅ Работает 24/7 без выходных
+· ✅ Не требует зарплаты
+· ✅ Масштабируется горизонтально (просто добавьте новых агентов)
+· ✅ Принимает криптовалюту со всего мира
+· ✅ Дает полную прозрачность через дашборды
+
+Помните: это не "кнопка бабло", а инструмент, который требует внимания и постоянной настройки. Начинайте с малого, тестируйте на безопасность и постепенно масштабируйте.
+
+Три главных совета на прощание:
+
+1. Безопасность прежде всего — одна уязвимость может стоить всех денег
+2. Реалистичные ожидания — первые $3-30 важнее, чем обещанные $1000
+3. Сообщество — ваш лучший ресурс — Moltbook, Discord и GitHub полны людей с похожими задачами
+
+Удачи в вашем AI-бизнесе! 🚀
+
+---
+
+Документ создан 21 февраля 2026 на основе официальной документации OpenClaw v2026.2.17, анализа уязвимостей CVE-2026-25253, кейсов Zen7 Labs/MoltsPay и опыта сообщества. Актуален на момент публикации, но экосистема быстро развивается — следите за обновлениями!

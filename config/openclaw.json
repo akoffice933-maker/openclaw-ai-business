@@ -1,0 +1,72 @@
+{
+  "security": {
+    "sandbox": {
+      "enabled": true,
+      "filesystem": "isolated",
+      "network": "restricted",
+      "shellAccess": false
+    },
+    "rateLimit": {
+      "enabled": true,
+      "maxRequestsPerMinute": 60,
+      "maxRequestsPerHour": 1000
+    },
+    "sessionToolsVisibility": "spawned",
+    "urlAllowlist": [
+      "https://api.openai.com",
+      "https://api.anthropic.com",
+      "https://api.tavily.com",
+      "https://api.stability.ai",
+      "https://api.telegram.org"
+    ],
+    "logging": {
+      "level": "info",
+      "file": "/home/openclaw-user/.openclaw/logs/openclaw.log",
+      "maxSize": "100m",
+      "maxFiles": 5,
+      "audit": true
+    }
+  },
+  "models": {
+    "default": "claude-3-5-sonnet-20241022",
+    "fallback": "gpt-4o-mini",
+    "local": {
+      "enabled": false
+    },
+    "routing": {
+      "cheap": ["gemini-1.5-flash", "gpt-4o-mini", "llama-3-8b"],
+      "medium": ["claude-3-haiku", "gemini-1.5-pro"],
+      "expensive": ["claude-3-5-sonnet-20241022", "gpt-4-turbo"]
+    }
+  },
+  "gateway": {
+    "port": 18789,
+    "host": "0.0.0.0",
+    "auth": {
+      "enabled": true,
+      "token": "CHANGE_THIS_TOKEN_BEFORE_DEPLOYMENT"
+    }
+  },
+  "cron": {
+    "enabled": true,
+    "maxJobs": 50
+  },
+  "agents": {
+    "accountant-bot": {
+      "enabled": true,
+      "dataDir": "/home/openclaw-user/.openclaw/data/accountant"
+    },
+    "marketer-bot": {
+      "enabled": true,
+      "dataDir": "/home/openclaw-user/.openclaw/data/marketer"
+    },
+    "sales-bot": {
+      "enabled": true,
+      "dataDir": "/home/openclaw-user/.openclaw/data/sales"
+    },
+    "hr-bot": {
+      "enabled": true,
+      "dataDir": "/home/openclaw-user/.openclaw/data/hr"
+    }
+  }
+}
